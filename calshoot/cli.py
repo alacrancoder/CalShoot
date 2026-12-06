@@ -9,7 +9,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-from calshoot import canary, config
+from calshoot import canary, config, schedule
 from calshoot.gcal.auth import GoogleAuthError, clear_credentials, load_credentials
 from calshoot.gcal.client import GoogleCalendarClient, GoogleQuotaError
 from calshoot.state import State
@@ -266,6 +266,7 @@ def cmd_profiles(args) -> int:
 def cmd_status(args) -> int:
     print(f"Config directory: {config.app_home()}")
     print(f"Google token:     {'present' if config.google_token_path().exists() else 'missing'}")
+    print(f"Scheduled sync:   {schedule.read_state().describe()}")
 
     profiles = config.list_profiles() if args.all else [config.current_profile()]
     for name in profiles or [config.DEFAULT_PROFILE]:
@@ -509,6 +510,20 @@ def cmd_reset(args) -> int:
         return 1 if failures else 0
 
 
+def cmd_pause(args) -> int:
+    ok, message = schedule.pause()
+    print(message, file=sys.stdout if ok else sys.stderr)
+    if ok:
+        print("Manual syncs still work: calshoot sync --all-profiles --future-only")
+    return 0 if ok else 1
+
+
+def cmd_resume(args) -> int:
+    ok, message = schedule.resume()
+    print(message, file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 1
+
+
 def cmd_doctor(args) -> int:
     """Check credentials and report what the live API actually returns.
 
@@ -616,6 +631,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("google-login", help="authorise Google Calendar access")
     p.set_defaults(func=cmd_google_login)
+
+    p = sub.add_parser("pause", help="stop scheduled syncs, including after a reboot")
+    p.set_defaults(func=cmd_pause)
+
+    p = sub.add_parser("resume", help="start scheduled syncs again")
+    p.set_defaults(func=cmd_resume)
 
     p = sub.add_parser("profiles", help="list configured TimeTree accounts")
     p.add_argument("--remove", metavar="NAME", help="delete a profile's local files")

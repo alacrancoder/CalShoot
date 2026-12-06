@@ -5,6 +5,11 @@ One-way calendar sync: **TimeTree → Google Calendar**.
 TimeTree is the source of truth. Each TimeTree calendar is mirrored into a
 Google calendar, and repeated runs push only what changed.
 
+> **New to this project?** Read [HANDOFF.md](HANDOFF.md) first. This README
+> covers how to *run* CalShoot; that one covers what you need to know before
+> *changing* it — the reasoning behind the odd-looking parts, and the traps
+> that are not discoverable from the source.
+
 ## Why it works this way
 
 TimeTree's official API was shut down on 2023-12-22 — `developers.timetreeapp.com`
@@ -135,11 +140,28 @@ Run it immediately instead of waiting for the timer:
 launchctl kickstart -p gui/$(id -u)/com.calshoot.sync
 ```
 
-Stop it:
+Turn it off and on:
 
 ```bash
-launchctl bootout gui/$(id -u)/com.calshoot.sync
+calshoot pause
 ```
+
+```bash
+calshoot resume
+```
+
+`calshoot status` reports which it currently is.
+
+**Why a command rather than raw `launchctl`:** the plist lives in
+`~/Library/LaunchAgents`, so launchd loads it again at **every login**.
+`launchctl bootout` therefore stops the job only until you next log in —
+a persistent off also needs `launchctl disable`, and turning it back on needs
+`enable` before `bootstrap`. `pause` and `resume` do both halves, and are safe
+to run twice.
+
+Nothing is lost while it is off: the high-water marks stay put, so the next run
+after `resume` picks up everything from the gap in one pass. Manual syncs work
+throughout.
 
 What to expect:
 
@@ -172,7 +194,9 @@ change with `plutil -lint com.calshoot.sync.plist` before loading it;
 | `calshoot link` | Wire a TimeTree calendar to a Google calendar (`--all` for every one) |
 | `calshoot unlink <id>` | Stop syncing a calendar (leaves Google alone) |
 | `calshoot reset` | Delete the calendars CalShoot created, clear state |
-| `calshoot status` | Credentials, links, last sync (`--all` for every profile) |
+| `calshoot status` | Credentials, links, schedule state, last sync (`--all` for every profile) |
+| `calshoot pause` | Stop scheduled syncs, including across reboots |
+| `calshoot resume` | Start scheduled syncs again |
 | `calshoot sync` | Sync (`--dry-run`, `--full`, `--calendar`, `--skip-before`, `--non-interactive`) |
 | `calshoot doctor` | Check credentials, inspect live data (`--dump`) |
 
